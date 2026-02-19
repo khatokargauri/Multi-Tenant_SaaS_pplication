@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Multi-Tenant SaaS Application</title>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: system-ui, -apple-system, sans-serif; }
+        </style>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="text/babel">
+            const { useState, useEffect, createContext, useContext, createElement: h } = React;
+            // Lucide Icons as SVG components
+            const Icon = ({ d, ...props }) => (
+                <svg {...props} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                    <path d={d} />
+                </svg>
+            );
+            const Building2 = (props) => <Icon d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18ZM6 12H4a2 2 0 0 0-2 2v8h4m12-10h2a2 2 0 0 1 2 2v8h-4m-8-6h4m-4 4h4" {...props} />
+            const Users = (props) => <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m16-8a4 4 0 0 0 0-8m0 8a4 4 0 0 1 0-8m-8 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" {...props} />
+            const Settings = (props) => <Icon d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" {...props} />
+            const CreditCard = (props) => <Icon d="M21 4H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2ZM3 10h18" {...props} />
+            const BarChart3 = (props) => <Icon d="M3 3v18h18M18 17V9m-5 8V5m-5 12v-4" {...props} />
+            const Shield = (props) => <Icon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" {...props} />
+            const LogOut = (props) => <Icon d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9" {...props} />
+            const Plus = (props) => <Icon d="M5 12h14m-7-7v14" {...props} />
+            const Check = (props) => <Icon d="M20 6 9 17l-5-5" {...props} />
+            const Edit2 = (props) => <Icon d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" {...props} />
+            const Trash2 = (props) => <Icon d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2m-6 5v6m4-6v6" {...props} />
+            const AuthContext = createContext(null);
+            const MultiTenantSaaS = () => {
+                const [currentUser, setCurrentUser] = useState(null);
+                const [currentTenant, setCurrentTenant] = useState(null);
+                const [tenants] = useState([
+                    { id: 'tenant-1', name: 'Acme Corp', plan: 'Enterprise', users: 45, createdAt: '2024-01-15', status: 'active' },
+                    { id: 'tenant-2', name: 'TechStart Inc', plan: 'Professional', users: 12, createdAt: '2024-03-20', status: 'active' }
+                ]);
+                const [users, setUsers] = useState({
+                    'tenant-1': [
+                        { id: 'u1', name: 'John Doe', email: 'john@acme.com', role: 'admin' },
+                        { id: 'u2', name: 'Jane Smith', email: 'jane@acme.com', role: 'user' }
+                    ],
+                    'tenant-2': [
+                        { id: 'u3', name: 'Bob Johnson', email: 'bob@techstart.com', role: 'admin' },
+                    ]
+                });
+                const login = (tenantId, userId) => {
+                    const tenant = tenants.find(t => t.id === tenantId);
+                    const user = users[tenantId]?.find(u => u.id === userId);
+                    if (tenant && user) {
+                        setCurrentUser(user);
+                        setCurrentTenant(tenant);
+                    }
+                };
+                const logout = () => {
+                    setCurrentUser(null);
+                    setCurrentTenant(null);
+                };
+                useEffect(() => {
+                    login('tenant-1', 'u1');
+                }, []);
+                if (!currentUser || !currentTenant) {
+                    return <LoginScreen login={login} tenants={tenants} users={users} />
+                }
+                return (
+                    <AuthContext.Provider value={{ currentUser, currentTenant, logout, users, setUsers, tenants }}>
+                        <Dashboard />
+                    </AuthContext.Provider>
+                );
+            };
+            const LoginScreen = ({ login, tenants, users }) => {
+                const [selectedTenant, setSelectedTenant] = useState('tenant-1');
+                const [selectedUser, setSelectedUser] = useState('u1');
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
+                        <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md">
+                            <div className="text-center mb-8">
+                                <div className="inline-flex items-center justify-center w-16 h-16 bg-indigo-600 rounded-xl mb-4">
+                                    <Building2 className="w-8 h-8 text-white" />
+                                </div>
+                                <h1 className="text-3xl font-bold text-gray-900">SaaS Platform</h1>
+                                <p className="text-gray-600 mt-2">Multi-Tenant Demo</p>
+                            </div>
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Select Tenant</label>
+                                    <select
+                                    value={selectedTenant}
+                                    onChange={(e) => {
+                                        setSelectedTenant(e.target.value);
+                                        setSelectedUser(users[e.target.value]?.[0]?.id || '');
+                                    }}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                >
+                                    {tenants.map(tenant => (
+                                        <option key={tenant.id} value={tenant.id}>{tenant.name}</option>
+                                    ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Select User</label>
+                                    <select
+                                    value={selectedUser}
+                                    onChange={(e) => setSelectedUser(e.target.value)}
+                                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                    >
+                                    {users[selectedTenant]?.map(user => (
+                                        <option key={user.id} value={user.id}>{user.name} ({user.role})</option>
+                                    ))}
+                                    </select>
+                                </div>
+                                <button 
+                                    onClick={() => login(selectedTenant,selectedUser)}
+                                    className="w-full bg-indigo-600 text-white py-3 rounded-lg font-medium hover:bg-indigo-700 transition-colors"
+                                >
+                                    Sign In
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+            const Dashboard = () => {
+                const [activeTab, setActiveTab] = useState('overview');
+                const { currentUser, currentTenant, logout } = useContext(AuthContext);
+                const tabs =[ 
+                    { id: 'overview', label: 'Overview', icon: BarChart3 },
+                    { id: 'users', label: 'Users', icon: Users },
+                    { id: 'billing', label: 'Billing', icon: CreditCard },
+                    { id: 'settings', label: 'Settings', icon: Settings },
+                ];
+                return (
+                    <div className="min-h-screen bg-gray-50">
+                        <header className="bg-white border-b border-gray-200">
+                            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                                <div className="flex justify-between items-center h-16">
+                                    <div className="flex items-center space-x-4">
+                                        <div className="flex items-center space-x-2">
+                                            <Building2 className="w-8 h-8 text-indigo-600" />
+                                            <span className="text-xl font-bold text-gray-900">SaaS Platform</span>
+                                        </div>
+                                        <div className="hidden md:block">
+                                            <div className="ml-10 flex items-center space-x-1">
+                                                {tabs.map(tab => {
+                                                    const Icon = tab.icon;
+                                                    return (
+                                                        <button
+                                                            key={tab.id}
+                                                            onClick={() => setActiveTab(tab.id)}
+                                                            className={`px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors ${
+                                                            activeTab === tab.id ? 'bg-indigo-50 text-indigo-600' : 'text-gray-600 hover:bg-gray-50'
+                                                        }`}
+                                                        >
+                                                            <Icon className="w-4 h-4" />
+                                                            <span className="font-medium">{tab.label}</span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center space-x-4">
+                                        <div className="text-right hidden sm:block">
+                                            <p className="text-sm font-medium text-gray-900">{currentUser.name}</p>
+                                            <p className="text-xs text-gray-500">{currentTenant.name}</p>
+                                        </div>
+                                        <button onClick={logout} className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+                                            <LogOut className="w-5 h-5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </header>
+                        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                            {activeTab === 'overview' && <OverviewTab />}
+                            {activeTab === 'users' && <UsersTab />}
+                            {activeTab === 'billing' && <BillingTab />}
+                            {activeTab === 'settings' && <SettingsTab />}
+                        </main>
+                    </div>
+                );
+            };
+            const OverviewTab = () => {
+                const { currentTenant, users } = useContext(AuthContext);
+                const tenantUsers = users[currentTenant.id] || [];
+                const stats =[
+                    { label: 'Total Users', value: tenantUsers.length, icon: Users, color: 'bg-blue-500' },
+                    { label: 'Plan', value: currentTenant.plan, icon: Shield, color: 'bg-green-500' },
+                    { label: 'Status', value: currentTenant.status, icon: Check, color: 'bg-purple-500' },
+                    { label: 'Member Since', value: new Date(currentTenant.createdAt).toLocaleDateString(), icon: BarChart3, color: 'bg-orange-500' },
+                ];
+                return (
+                    <div className="space-y-6">
+                        <div>
+                            <h2 className="text-2xl font-bold text-gray-900">Dashboard Overview</h2>
+                            <p className="text-gray-600 mt-1">Welcome back to {currentTenant.name}</p>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {stats.map((stat, idx) => {
+                                const Icon = stat.icon;
+                                return (
+                                    <div key={idx} className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                                        <div className="flex items-center justify-between">
+                                            <div>
+                                                <p className="text-sm text-gray-600">{stat.label}</p>
+                                                <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                                            </div>
+                                            <div className={'${stat.color} p-3 rounded-lg'}>
+                                                <Icon className="w-6 h-6 text-white" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Activity</h3>
+                            <div className="space-y-4">
+                                {[
+                                    { action: 'New user added', user: 'Jane Smith', time: '2 hours ago' },
+                                    { action: 'Plan upgraded', user: 'System', time: '1 day ago' },
+                                    { action: 'Invoice paid', user: 'Billing', time: '3 days ago' }
+                                ].map((activity, idx) => (
+                                    <div key={idx} className="flex items-center justify-between py-3 border-b border-gray-100 last:border-0">
+                                        <div>
+                                            <p className="font-medium text-gray-900">{activity.action}</p>
+                                            <p className="text-sm text-gray-500">{activity.user}</p>
+                                        </div>
+                                        <span className="text-sm text-gray-500">{activity.time}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+            const UsersTab = () => {
+                const { currentTenant, users, setUsers, currentUser } = useContext(AuthContext);
+                const [showAddUser, setShowAddUser] = useState(false);
+                const [editingUser, setEditingUser] = useState(null);
+                const [formData, setFormData] = useState({ name: '', email: '', role: 'user' });
+                const tenantUsers = users[currentTenant.id] || [];
+                const isAdmin = currentUser.role === 'admin';
+                const handleSubmit = (e) => {
+                    e.preventDefault();
+                    if (editingUser) {
+                        setUsers(prev => ({
+                            ...prev,
+                            [currentTenant.id]: prev[currentTenant.id].map(u => u.id === editingUser.id ? { ...u, ...formData } : u)
+                        }));
+                    } else {
+                        const newUser = { id: `u${Date.now()}`, ...formData };
+                        setUsers(prev => ({
+                            ...prev,
+                            [currentTenant.id]: [...(prev[currentTenant.id] || []), newUser]
+                        }));
+                    }
+                    setFormData({ name: '', email: '', role: 'user' });
+                    setShowAddUser(false);
+                    setEditingUser(null);
+                };
+                const handleDelete = (userId) => {
+                    setUsers(prev => ({
+                        ...prev,
+                        [currentTenant.id]: prev[currentTenant.id].filter(u => u.id !== userId)
+                    }));
+                };
+                return (
+                    <div className="space-y-6">
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <h2 className="text-2xl font-bold text-gray-900">User Management</h2>
+                                <p className="text-gray-600 mt-1">Manage users for {currentTenant.name}</p>
+                            </div>
+                            {isAdmin && (
+                                <button
+                                    onClick={() => setShowAddUser(true)}
+                                    className="bg-indigo-600 text-white px-4 py-2 rounded-lg flex items-center space-x-2 hover:bg-indigo-700 transition-colors"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    <span>Add User</span>
+                                </button>
+                            )}
+                        </div>
+                        {(showAddUser || editingUser) && (
+                            <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                                <h3 className="text-lg font-semibold text-gray-900 mb-4">{editingUser ? 'Edit User' : 'Add New User'}</h3>
+                                <form onSubmit={handleSubmit} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Name</label>
+                                        <input
+                                            type="text"
+                                            value={formData.name}
+                                            onChange={(e) => setFormData(prev =>({ ...prev, name: e.target.value}))}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                        <input
+                                            type="email"
+                                            value={formData.email}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value}))}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                                        <select
+                                            value={formData.role}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, role: e.target.value }))}
+                                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                        >
+                                            <option value="user">User</option>
+                                            <option value="admin">Admin</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex space-x-3">
+                                        <button type="submit" className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                            {editingUser ? 'Update' : 'Create'}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setShowAddUser(false);
+                                                setEditingUser(null);
+                                                setFormData({ name: '', email: '', role: 'user' });
+                                            }}
+                                            className="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors"
+                                        >
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        )}
+                        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                            <table className="w-full">
+                                <thead className="bg-gray-50">
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                                        {isAdmin && <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>}
+                                    </tr>
+                                </thead>
+                                <tbody className="bg-white divide-y divide-gray-200">
+                                    {tenantUsers.map(user => (
+                                        <tr key={user.id} className="hover:bg-gray-50">
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="font-medium text-gray-900">{user.name}</div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-gray-600">{user.email}</td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-3 py-1 rounded-full text-xs font-medium ${user.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'}`}>
+                                                    {user.role}
+                                                </span>
+                                            </td>
+                                            {isAdmin && (
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <div className="flex space-x-2">
+                                                        <button
+                                                            onClick={() => {
+                                                                setEditingUser(user);
+                                                                setFormData({ name: user.name, email: user.email, role: user.role});
+                                                            }}
+                                                            className="text-indigo-600 hover:text-indigo-800"
+                                                        >
+                                                            <Edit2 className="w-4 h-4" />
+                                                        </button>
+                                                        <button onClick={() => handleDelete(user.id)} className="text-red-600 hover:text-red-800">
+                                                            <Trash2 className="w-4 h-4" />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                );
+            };
+            const BillingTab = () => {
+                const { currentTenant } = useContext(AuthContext);
+                const plans = [
+                    { name: 'Starter', price: 29, users: 5, features: ['Basic features', 'Email support', '5 GB storage'] },
+                    { name: 'Professional', price: 99, users: 20, features: ['Advanced features', 'Priority support', '50 GB storage', 'API access'] },
+                    { name: 'Enterprise', price: 299, users: 'Unlimited', features: ['All features', '24/7 support', 'Unlimited storage', 'Custom integration', 'SLA'] }
+                ];
+                const invoices = [
+                    { id: 'INV-001', date: '2024-12-01', amount: 299, status: 'paid' },
+                    { id: 'INV-002', date: '2024-11-01', amount: 299, status: 'paid' },
+                    { id: 'INV-003', date: '2024-10-01', amount: 299, status: 'paid' }
+                ];
+                return (
+                    <div className="space-y-6">
+                        <div>
+                            <h2 className="text-2xl font-bold text-gray-900">Billing & Subscription</h2>
+                            <p className="text-gray-600 mt-1">Manage your subscription and billing information</p>
+                        </div>
+                        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-4">Current Plan</h3>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-2xl font-bold text-gray-900">{currentTenant.plan}</p>
+                                    <p className="text-gray-600 mt-1">Active since {new Date(currentTenant.createdAt).toLocaleDateString()}</p>
+                                </div>
+                                <button className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                    Change Plan
+                                </button>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 className="text-lg font-semibold text-gray-900 mb-4">Available Plans</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                {plans.map((plan, idx) =>(
+                                    <div key={idx} className={`bg-white rounded-xl p-6 border-2 ${plan.name === currentTenant.plan ? 'border-indigo-600' : 'border-gray-200'}`}>
+                                        <h4 className="text-xl font-bold text-gray-900">{plan.name}</h4>
+                                        <div className="mt-4">
+                                            <span className="text-4xl font-bold text-gray-900">${plan.price}</span>
+                                            <span className="text-gray-600">/month</span>
+                                        </div><p className="text-gray-600 mt-2">Up to {plan.users} users</p>
+                                        <ul className="mt-6 space-y-3">
+                                            {plan.features.map((feature, fidx) =>(
+                                                <li key={fidx}  className="flex items-center text-gray-700">
+                                                    <Check className="w-5 h-5 text-green-500 mr-2" />
+                                                    {feature}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        <button className={`w-full mt-6 py-2 rounded-lg font-medium transition-colors ${plan.name === currentTenant.plan ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
+                                            {plan.name === currentTenant.plan ? 'Current Plan' : 'Upgrade'}
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-4">Billing History</h3>
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead bg-gray-50>                
+                                        <tr>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Invoice ID</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Amount</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="bg-white divide-y divide-gray-200">
+                                        {invoices.map(invoice => (
+                                            <tr key={invoice.id} className="hover:bg-gray-50">
+                                                <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{invoice.id}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap text-gray-600">{new Date(invoice.date).toLocaleDateString()}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap text-gray-900">${invoice.amount}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                                        {invoice.status}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4 whitespace-nowrap">
+                                                    <button className="text-indigo-600 hover:text-indigo-800 flex items-center space-x-1">
+                                                        <Download className="w-4 h-4" />
+                                                    <span>Download</span>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+            const SettingsTab =() => {
+                const { currentTenant, currentUser } = useContext(AuthContext);
+                const [settings, setSettings] = useState({
+                    companyName: currentTenant.name,
+                    email: currentUser.email,
+                    notifications: true,
+                    twoFactor: false,
+                    apiAccess: true
+                });
+                const handleSave = (e) => {
+                    e.preventDefault();
+                    alert('Settings saved successfully!');
+                };
+                return (
+                    <div className="space-y-6">
+                        <div>
+                            <h2 className="text-2xl font-bold text-gray-900">Settings</h2>
+                            <p className="text-gray-600 mt-1">Manage your account and preferences</p>
+                        </div>
+                        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-4">Company Information</h3>
+                            <form onSubmit={handleSave} className="space-y-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Company Name</label>
+                                    <input 
+                                        type="text"
+                                        value={settings.companyName}
+                                        onChange={(e) => setSettings(prev => ({ ...prev, companyName: e.target.value}))}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                    <input 
+                                        type="email"
+                                        value={settings.email}
+                                        onChange={(e) => setSettings(prev => ({ ...prev, email: e.target.value}))}
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                    />
+                                </div>
+                                <button type="submit" className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors">
+                                    Save Changes
+                                </button>
+                            </form>
+                        </div>
+                        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-200">
+                            <h3 className="text-lg font-semibold text-gray-900 mb-4">Preferences</h3>
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <div> 
+                                        <p className="font-medium text-gray-900">Email Notifications</p>
+                                        <p className="text-sm text-gray-600">Receive email updates about your account</p>
+                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input
+                                            type="checkbox"
+                                            checked={settings.notifications}
+                                            onChange={(e) => setSettings(prev => ({ ...prev, notifications: e.target.checked}))}
+                                            className="sr-only peer"
+                                        />
+                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    </label>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="font-medium text-gray-900">Two-Factor Authentication</p>
+                                        <p className="text-sm text-gray-600">Add an extra layer of security</p>
+                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input 
+                                            type="checkbox"
+                                            checked={settings.twoFactor}
+                                            onChange={(e) => setSettings(prev => ({ ...prev, twoFactor: e.target.checked}))}
+                                            className="sr-only peer"
+                                        />
+                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    </label>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <p className="font-medium text-gray-900">API Access</p>
+                                        <p className="text-sm text-gray-600">Enable API access for integrations</p>
+                                    </div>
+                                    <label className="relative inline-flex items-center cursor-pointer">
+                                        <input 
+                                            type="checkbox"
+                                            checked={settings.apiAccess}
+                                            onChange={(e) => setSettings(prev => ({ ...prev, apiAccess: e.target.checked}))}
+                                            className="sr-only peer"
+                                        />
+                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-indigo-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="bg-red-50 rounded-xl p-6 border border-red-200">
+                            <h3 className="text-lg font-semibold text-red-900 mb-2">Danger Zone</h3>
+                            <p className="text-sm text-red-700 mb-4">Irreversible actions that affect your account</p>
+                            <button className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors">
+                                Delete Account
+                            </button>
+                        </div>
+                    </div>
+                );
+            };
+            ReactDOM.render(<MultiTenantSaaS />, document.getElementById('root'));
+        </script>
+    </body>
+</html>
